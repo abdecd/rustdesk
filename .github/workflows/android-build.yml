@@ -21,7 +21,6 @@ env:
   ANDROID_FLUTTER_VERSION: "3.24.5"
   NDK_VERSION: "r28c"
   VCPKG_COMMIT_ID: "9e593bb18ea69cc5095e012465dcd675a822ed0d"
-  VERSION: "1.5.0"
   VCPKG_BINARY_SOURCES: "clear;x-gha,readwrite"
 
 jobs:
@@ -254,6 +253,13 @@ jobs:
               cp ./target/${{ matrix.job.target }}/release/liblibrustdesk.so ./flutter/android/app/src/main/jniLibs/x86_64/librustdesk.so
             ;;
           esac
+
+      - name: Resolve version from pubspec
+        shell: bash
+        run: |
+          VERSION=$(grep -m1 '^version:' flutter/pubspec.yaml | sed -E 's/^version:[[:space:]]*//; s/\+.*$//')
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Resolved VERSION=$VERSION"
 
       - name: Build Flutter APK
         shell: bash
