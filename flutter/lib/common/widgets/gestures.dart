@@ -7,7 +7,9 @@ enum GestureState {
   none,
   oneFingerPan,
   twoFingerScroll,
-  threeFingerScale
+  threeFingerScale,
+  twoFingerScale,
+  threeFingerVerticalDrag
 }
 
 class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
@@ -37,6 +39,18 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
   GestureScaleUpdateCallback? onThreeFingerScaleUpdate;
   GestureScaleEndCallback? onThreeFingerScaleEnd;
 
+  // Official layout: twoFingerScale : scale + pan event
+  GestureScaleStartCallback? onTwoFingerScaleStart;
+  GestureScaleUpdateCallback? onTwoFingerScaleUpdate;
+  GestureScaleEndCallback? onTwoFingerScaleEnd;
+
+  // Official layout: threeFingerVerticalDrag
+  GestureDragStartCallback? onThreeFingerVerticalDragStart;
+  GestureDragUpdateCallback? onThreeFingerVerticalDragUpdate;
+  GestureDragEndCallback? onThreeFingerVerticalDragEnd;
+
+  bool Function()? isOfficialGestures;
+
   var _currentState = GestureState.none;
   Timer? _debounceTimer;
 
@@ -48,11 +62,22 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
       if (d.pointerCount == 1 && _currentState != GestureState.oneFingerPan) {
         onOneFingerStartDebounce(d);
       } else if (d.pointerCount == 2 &&
-          _currentState != GestureState.twoFingerScroll) {
+          _currentState != GestureState.twoFingerScroll &&
+          _currentState != GestureState.twoFingerScale) {
         onTwoFingerStartDebounce(d);
       } else if (d.pointerCount == 3 &&
-          _currentState != GestureState.threeFingerScale) {
-        onThreeFingerStartDebounce(d);
+          _currentState != GestureState.threeFingerScale &&
+          _currentState != GestureState.threeFingerVerticalDrag) {
+        if (isOfficialGestures?.call() ?? false) {
+          _currentState = GestureState.threeFingerVerticalDrag;
+          if (onThreeFingerVerticalDragStart != null) {
+            onThreeFingerVerticalDragStart!(
+                DragStartDetails(globalPosition: d.localFocalPoint));
+          }
+          debugPrint("start threeFingerVerticalDrag");
+        } else {
+          onThreeFingerStartDebounce(d);
+        }
       }
       if (_currentState != GestureState.none) {
         switch (_currentState) {
@@ -69,6 +94,16 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
           case GestureState.threeFingerScale:
             if (onThreeFingerScaleUpdate != null) {
               onThreeFingerScaleUpdate!(d);
+            }
+            break;
+          case GestureState.twoFingerScale:
+            if (onTwoFingerScaleUpdate != null) {
+              onTwoFingerScaleUpdate!(d);
+            }
+            break;
+          case GestureState.threeFingerVerticalDrag:
+            if (onThreeFingerVerticalDragUpdate != null) {
+              onThreeFingerVerticalDragUpdate!(_getDragUpdateDetails(d));
             }
             break;
           default:
@@ -105,6 +140,22 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
             onThreeFingerScaleEnd!(d);
           }
           break;
+        case GestureState.twoFingerScale:
+          debugPrint("TwoFingerState.scale onEnd");
+          if (onTwoFingerScaleEnd != null) {
+            onTwoFingerScaleEnd!(d);
+          }
+          if (isSpecialHoldDragActive) {
+            _currentState = GestureState.none;
+            return;
+          }
+          break;
+        case GestureState.threeFingerVerticalDrag:
+          debugPrint("ThreeFingerState.vertical onEnd");
+          if (onThreeFingerVerticalDragEnd != null) {
+            onThreeFingerVerticalDragEnd!(_getDragEndDetails(d));
+          }
+          break;
         default:
           break;
       }
@@ -137,22 +188,37 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
   }
 
   void onTwoFingerStartDebounce(ScaleUpdateDetails d) {
+    final official = isOfficialGestures?.call() ?? false;
     start(ScaleUpdateDetails d) {
-      _currentState = GestureState.twoFingerScroll;
-      if (onTwoFingerScrollStart != null) {
-        onTwoFingerScrollStart!(DragStartDetails(
-            localPosition: d.localFocalPoint, globalPosition: d.focalPoint));
+      if (official) {
+        _currentState = GestureState.twoFingerScale;
+        if (onTwoFingerScaleStart != null) {
+          onTwoFingerScaleStart!(ScaleStartDetails(
+              localFocalPoint: d.localFocalPoint, focalPoint: d.focalPoint));
+        }
+      } else {
+        _currentState = GestureState.twoFingerScroll;
+        if (onTwoFingerScrollStart != null) {
+          onTwoFingerScrollStart!(DragStartDetails(
+              localPosition: d.localFocalPoint, globalPosition: d.focalPoint));
+        }
       }
     }
 
-    if (_currentState == GestureState.threeFingerScale) {
+    final fromThreeFinger = official
+        ? _currentState == GestureState.threeFingerVerticalDrag
+        : _currentState == GestureState.threeFingerScale;
+    if (fromThreeFinger) {
       _debounceTimer = Timer(Duration(milliseconds: 200), () {
         start(d);
-        debugPrint("debounce start twoFingerScroll");
+        debugPrint(official
+            ? "debounce start twoFingerScale"
+            : "debounce start twoFingerScroll");
       });
     } else {
       start(d);
-      debugPrint("start twoFingerScroll");
+      debugPrint(
+          official ? "start twoFingerScale" : "start twoFingerScroll");
     }
   }
 
@@ -197,6 +263,10 @@ class CustomTouchGestureRecognizer extends ScaleGestureRecognizer {
       case GestureState.twoFingerScroll:
         break;
       case GestureState.threeFingerScale:
+        break;
+      case GestureState.twoFingerScale:
+        break;
+      case GestureState.threeFingerVerticalDrag:
         break;
       default:
         break;

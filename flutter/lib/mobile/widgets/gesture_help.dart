@@ -75,6 +75,7 @@ class _GestureHelpState extends State<GestureHelp> {
 
   @override
   Widget build(BuildContext context) {
+    final officialGestures = _virtualMouseMode.useOfficialGestures;
     final size = MediaQuery.of(context).size;
     final space = 12.0;
     var width = size.width - 2 * space;
@@ -326,6 +327,29 @@ class _GestureHelpState extends State<GestureHelp> {
                           ),
                         ),
                       ),
+                      if (_touchMode)
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Checkbox(
+                              value: _virtualMouseMode.useOfficialGestures,
+                              onChanged: (value) {
+                                if (value == null) return;
+                                _virtualMouseMode
+                                    .setUseOfficialGestures(value);
+                                setState(() {});
+                              },
+                            ),
+                            InkWell(
+                              onTap: () {
+                                _virtualMouseMode.setUseOfficialGestures(
+                                    !officialGestures);
+                                setState(() {});
+                              },
+                              child: Text(translate('Use official gestures')),
+                            ),
+                          ],
+                        ),
                     ],
                   ),
                 ),
@@ -352,18 +376,28 @@ class _GestureHelpState extends State<GestureHelp> {
                               translate("Mouse Drag")),
                           GestureInfo(
                               width,
-                              GestureIcons.iconGestureFDragUpDown_,
-                              translate("Two-Finger vertically"),
+                              officialGestures
+                                  ? GestureIcons.iconGestureFThreeFingers
+                                  : GestureIcons.iconGestureFDragUpDown_,
+                              translate(officialGestures
+                                  ? "Three-Finger vertically"
+                                  : "Two-Finger vertically"),
                               translate("Mouse Wheel")),
                           GestureInfo(
                               width,
-                              GestureIcons.iconGestureFThreeFingers,
-                              translate("Three-Finger Move"),
+                              officialGestures
+                                  ? GestureIcons.iconGestureFDrag
+                                  : GestureIcons.iconGestureFThreeFingers,
+                              translate(officialGestures
+                                  ? "Two-Finger Move"
+                                  : "Three-Finger Move"),
                               translate("Canvas Move")),
                           GestureInfo(
                               width,
                               GestureIcons.iconGesturePinch,
-                              translate("Three-Finger Pinch"),
+                              translate(officialGestures
+                                  ? "Pinch to Zoom"
+                                  : "Three-Finger Pinch"),
                               translate("Canvas Zoom")),
                         ]
                       : [
@@ -384,18 +418,28 @@ class _GestureHelpState extends State<GestureHelp> {
                               translate("Mouse Drag")),
                           GestureInfo(
                               width,
-                              GestureIcons.iconGestureFDragUpDown_,
-                              translate("Two-Finger vertically"),
+                              officialGestures
+                                  ? GestureIcons.iconGestureFThreeFingers
+                                  : GestureIcons.iconGestureFDragUpDown_,
+                              translate(officialGestures
+                                  ? "Three-Finger vertically"
+                                  : "Two-Finger vertically"),
                               translate("Mouse Wheel")),
                           GestureInfo(
                               width,
-                              GestureIcons.iconGestureFThreeFingers,
-                              translate("Three-Finger Move"),
+                              officialGestures
+                                  ? GestureIcons.iconGestureFDrag
+                                  : GestureIcons.iconGestureFThreeFingers,
+                              translate(officialGestures
+                                  ? "Two-Finger Move"
+                                  : "Three-Finger Move"),
                               translate("Canvas Move")),
                           GestureInfo(
                               width,
                               GestureIcons.iconGesturePinch,
-                              translate("Three-Finger Pinch"),
+                              translate(officialGestures
+                                  ? "Pinch to Zoom"
+                                  : "Three-Finger Pinch"),
                               translate("Canvas Zoom")),
                         ],
                 )),

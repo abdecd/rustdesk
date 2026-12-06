@@ -555,6 +555,89 @@ class _RawTouchGestureDetectorRegionState
 
   get onHoldDragCancel => null;
 
+  // scale + pan event
+  onTwoFingerScaleStart(ScaleStartDetails d) {
+    _lastTapDownDetails = null;
+    if (isNotTouchBasedDevice()) {
+      return;
+    }
+    if (isSpecialHoldDragActive) {
+      // Initialize the last focal point to calculate deltas manually.
+      _lastSpecialHoldDragFocalPoint = d.focalPoint;
+    }
+  }
+
+  onTwoFingerScaleUpdate(ScaleUpdateDetails d) async {
+    if (isNotTouchBasedDevice()) {
+      return;
+    }
+
+    // If in special drag mode, perform a pan instead of a scale.
+    if (isSpecialHoldDragActive) {
+      // Calculate delta manually to avoid the jumpy behavior.
+      final delta = d.focalPoint - _lastSpecialHoldDragFocalPoint;
+      _lastSpecialHoldDragFocalPoint = d.focalPoint;
+      await ffi.cursorModel.updatePan(delta * 2.0, d.focalPoint, handleTouch);
+      return;
+    }
+
+    if (canvasLocked) return;
+
+    if ((isDesktop || isWebDesktop)) {
+      final scale = ((d.scale - _scale) * 1000).toInt();
+      _scale = d.scale;
+
+      if (scale != 0) {
+        if (widget.isCamera) return;
+        await bind.sessionSendPointer(
+            sessionId: sessionId,
+            msg: json.encode(
+                PointerEventToRust(kPointerEventKindTouch, 'scale', scale)
+                    .toJson()));
+      }
+    } else {
+      // mobile
+      ffi.canvasModel.updateScale(d.scale / _scale, d.focalPoint);
+      _scale = d.scale;
+      ffi.canvasModel.panX(d.focalPointDelta.dx);
+      ffi.canvasModel.panY(d.focalPointDelta.dy);
+    }
+  }
+
+  onTwoFingerScaleEnd(ScaleEndDetails d) async {
+    if (isNotTouchBasedDevice()) {
+      return;
+    }
+    if ((isDesktop || isWebDesktop)) {
+      if (widget.isCamera) return;
+      await bind.sessionSendPointer(
+          sessionId: sessionId,
+          msg: json.encode(
+              PointerEventToRust(kPointerEventKindTouch, 'scale', 0).toJson()));
+    } else {
+      // mobile
+      _scale = 1;
+      // No idea why we need to set the view style to "" here.
+      // bind.sessionSetViewStyle(sessionId: sessionId, value: "");
+    }
+    if (!isSpecialHoldDragActive) {
+      await inputModel.sendMouse('up', MouseButtons.left);
+    }
+  }
+
+  get onThreeFingerVerticalDragUpdate => ffi.ffiModel.isPeerAndroid
+      ? null
+      : (d) {
+          _mouseScrollIntegral += d.delta.dy / 4;
+          if (_mouseScrollIntegral > 1) {
+            inputModel.scroll(1);
+            _mouseScrollIntegral = 0;
+          } else if (_mouseScrollIntegral < -1) {
+            inputModel.scroll(-1);
+            _mouseScrollIntegral = 0;
+          }
+        };
+
   makeGestures(BuildContext context) {
     return <Type, GestureRecognizerFactory>{
       // Official
@@ -612,7 +695,13 @@ class _RawTouchGestureDetectorRegionState
           ..onTwoFingerScrollEnd = onTwoFingerScrollEnd
           ..onThreeFingerScaleStart = onThreeFingerScaleStart
           ..onThreeFingerScaleUpdate = onThreeFingerScaleUpdate
-          ..onThreeFingerScaleEnd = onThreeFingerScaleEnd;
+          ..onThreeFingerScaleEnd = onThreeFingerScaleEnd
+          ..onTwoFingerScaleStart = onTwoFingerScaleStart
+          ..onTwoFingerScaleUpdate = onTwoFingerScaleUpdate
+          ..onTwoFingerScaleEnd = onTwoFingerScaleEnd
+          ..onThreeFingerVerticalDragUpdate = onThreeFingerVerticalDragUpdate
+          ..isOfficialGestures = () =>
+              ffi.ffiModel.virtualMouseMode.useOfficialGestures;
       }),
     };
   }

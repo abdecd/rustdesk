@@ -840,5 +840,6 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
         ("Two-Finger vertically", "双指垂直滑动"),
         ("Three-Finger Move", "三指移动"),
         ("Three-Finger Pinch", "三指缩放"),
+        ("Use official gestures", "使用官方手势"),
     ].iter().cloned().collect();
 }

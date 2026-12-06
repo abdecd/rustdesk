@@ -1864,11 +1864,13 @@ class VirtualMouseMode with ChangeNotifier {
   double _virtualMouseScale = 1.0;
   bool _showVirtualJoystick = false;
   double _pointerSpeed = 1.0;
+  bool _useOfficialGestures = false;
 
   bool get showVirtualMouse => _showVirtualMouse;
   double get virtualMouseScale => _virtualMouseScale;
   bool get showVirtualJoystick => _showVirtualJoystick;
   double get pointerSpeed => _pointerSpeed;
+  bool get useOfficialGestures => _useOfficialGestures;
 
   FfiModel ffiModel;
 
@@ -1906,6 +1908,14 @@ class VirtualMouseMode with ChangeNotifier {
     notifyListeners();
   }
 
+  setUseOfficialGestures(bool b) {
+    if (b == _useOfficialGestures) return;
+    _useOfficialGestures = b;
+    bind.mainSetLocalOption(
+        key: kOptionUseOfficialGestures, value: b ? 'Y' : '');
+    notifyListeners();
+  }
+
   setShowVirtualJoystick(bool b) {
     if (b == _showVirtualJoystick) return;
     if (_shouldShow()) {
@@ -1922,6 +1932,8 @@ class VirtualMouseMode with ChangeNotifier {
         1.0;
     _showVirtualJoystick =
         bind.mainGetLocalOption(key: kOptionShowVirtualJoystick) == 'Y';
+    _useOfficialGestures =
+        bind.mainGetLocalOption(key: kOptionUseOfficialGestures) == 'Y';
     final savedSpeed = double.tryParse(
             bind.mainGetLocalOption(key: kOptionPointerSpeed));
     if (savedSpeed != null && savedSpeed > 0) {
